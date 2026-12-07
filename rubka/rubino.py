@@ -43,7 +43,7 @@ try:
     from base64 import b64encode, urlsafe_b64decode
     from Crypto.Util.Padding import pad, unpad
     from Crypto.Cipher import AES
-except:os.system('pip install pycryptodome')
+except:system('pip install pycryptodome')
 class cryption:
 
     def __init__(self, auth:str):
