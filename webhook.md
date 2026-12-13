@@ -7,6 +7,133 @@
 
 `Python` · `HTTP Webhook` · `InlineBuilder` · `Callbacks`
 :::
+```php
+<?php
+
+header("Content-Type: application/json; charset=utf-8");
+
+$file_path = __DIR__ . "/message.json";
+$max_entries = 20;
+
+if ($_SERVER["REQUEST_METHOD"] !== "POST") {
+    http_response_code(405);
+
+    echo json_encode([
+        "status" => "error",
+        "message" => "Only POST requests are allowed"
+    ], JSON_UNESCAPED_UNICODE);
+
+    exit;
+}
+
+$input = file_get_contents("php://input");
+
+if ($input === false || $input === "") {
+    http_response_code(400);
+
+    echo json_encode([
+        "status" => "error",
+        "message" => "No data received"
+    ], JSON_UNESCAPED_UNICODE);
+
+    exit;
+}
+
+$data = json_decode($input, true);
+
+if (json_last_error() !== JSON_ERROR_NONE) {
+    http_response_code(400);
+
+    echo json_encode([
+        "status" => "error",
+        "message" => "Invalid JSON"
+    ], JSON_UNESCAPED_UNICODE);
+
+    exit;
+}
+
+$entry = [
+    "received_at" => date("Y-m-d H:i:s"),
+    "data" => $data
+];
+
+$fp = fopen($file_path, "c+");
+
+if ($fp === false) {
+    http_response_code(500);
+
+    echo json_encode([
+        "status" => "error",
+        "message" => "Cannot open log file"
+    ], JSON_UNESCAPED_UNICODE);
+
+    exit;
+}
+
+if (!flock($fp, LOCK_EX)) {
+    fclose($fp);
+
+    http_response_code(503);
+
+    echo json_encode([
+        "status" => "error",
+        "message" => "Cannot lock log file"
+    ], JSON_UNESCAPED_UNICODE);
+
+    exit;
+}
+
+$contents = stream_get_contents($fp);
+$entries = [];
+
+if ($contents !== false && $contents !== "") {
+    $decoded = json_decode($contents, true);
+
+    if (is_array($decoded)) {
+        $entries = $decoded;
+    }
+}
+
+$entries[] = $entry;
+
+if (count($entries) > $max_entries) {
+    $entries = array_slice($entries, -$max_entries);
+}
+
+$output = json_encode(
+    $entries,
+    JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE
+);
+
+$written = false;
+
+if ($output !== false) {
+    rewind($fp);
+    $written = ftruncate($fp, 0) && fwrite($fp, $output) !== false;
+    fflush($fp);
+}
+
+flock($fp, LOCK_UN);
+fclose($fp);
+
+if (!$written) {
+    http_response_code(500);
+
+    echo json_encode([
+        "status" => "error",
+        "message" => "Failed to write log"
+    ], JSON_UNESCAPED_UNICODE);
+
+    exit;
+}
+
+echo json_encode([
+    "status" => "ok",
+    "received_at" => $entry["received_at"]
+], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+
+?>
+```
 
 ------------------------------------------------------------------------
 
