@@ -1,9 +1,8 @@
-from rubka.asynco import Robot,Message,filters
-import asyncio
+from rubka import Robot,Message,filters
 
 bot = Robot("")
 
-@bot.on_message(filters.is_command.start) #شروع با ارسال کامند استارت
+@bot.on_message()
 async def handle_start(bot: Robot, message: Message):
     sent = await message.reply("سلام") #ارسال پیام
 
